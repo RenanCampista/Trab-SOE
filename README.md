@@ -29,7 +29,7 @@ docker compose logs -f producer flink-submit flink-taskmanager alerts
 
 Em Linux/macOS, use `cp .env.example .env`. Não sobrescreva um `.env` já configurado.
 O Compose inicia Kafka em KRaft (sem ZooKeeper), com **2 brokers**, cria os quatro tópicos com
-**3 partições e replication factor 2** e inicia o cluster Flink. O job usa dois slots para processar os eventos.
+**2 partições e replication factor 2** e inicia o cluster Flink. O job usa dois slots para processar os eventos.
 Na primeira execução, o download e a inicialização podem levar alguns minutos.
 Os alertas aparecem em JSON nos logs de `alerts` e no banco `/app/data/alerts.db`,
 persistido no volume `alerts-data`.
@@ -63,7 +63,7 @@ Para remover containers preservando os dados: `docker compose down`.
 A topologia didática desta versão foi ampliada para demonstrar conceitos da disciplina:
 
 - **2 brokers** (`kafka` e `kafka-2`);
-- **3 partições por tópico**;
+- **2 partições por tópico**;
 - **replication factor 2**;
 - producer com `acks=all` e idempotência;
 - **um job Flink** com paralelismo 2 nas regras e um leitor Kafka;
@@ -87,9 +87,18 @@ Para conferir a submissão do job:
 docker compose logs flink-submit
 ```
 
-> Ao migrar de uma versão antiga do projeto, os novos volumes `kafka-data-1` e `kafka-data-2`
-> criam um cluster Kafka limpo. Os volumes SQLite (`alerts-data`, `dashboard-data` e
-> `control-data`) continuam preservados.
+#### Atualizar um ambiente com três partições
+
+O Kafka não reduz a quantidade de partições de um tópico existente. Pare a pilha com
+`docker compose down` e suba novamente com `docker compose up --build -d`, usando o mesmo nome
+de projeto Compose para reaproveitar os bancos SQLite e a cidade selecionada.
+
+O Compose usa novos volumes `kafka-data-1-p2` e `kafka-data-2-p2` para criar os quatro tópicos
+com duas partições. O histórico bruto e os offsets do cluster anterior ficam nos volumes antigos
+e não são copiados para os novos tópicos. O Flink começa com estado novo no volume
+`flink-checkpoints-p2`. Deixe `FLINK_RESTORE_PATH` vazio nessa primeira execução.
+
+[Documentação do Kafka sobre alterações de partições](https://kafka.apache.org/43/operations/basic-kafka-operations/#modifying-topics)
 
 ## Escolher cidade/aeroporto
 

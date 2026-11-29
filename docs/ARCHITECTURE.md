@@ -1,4 +1,7 @@
-# Arquitetura do AeroMonitor
+# Arquitetura do AeroMonitor na Parte 1
+
+Este documento registra a arquitetura da Parte 1. O Compose atual usa duas partições por
+tópico e um job Flink. Consulte a [arquitetura da Parte 2](PARTE2_FLINK.md).
 
 ## Escopo
 
@@ -28,7 +31,7 @@ flowchart LR
 
 ## Diagrama de sequência
 
-O diagrama mostra a ordem das mensagens e confirmações da implementação atual. Cada coluna é
+O diagrama mostra a ordem das mensagens e confirmações da implementação da Parte 1. Cada coluna é
 um participante; o tempo avança de cima para baixo. Os serviços executam independentemente
 (bloco `par`), conectados pelos tópicos do Kafka. Nesta versão, o cluster possui dois brokers,
 três partições por tópico e replication factor 2. O grupo de processamento tem duas instâncias;

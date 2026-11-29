@@ -1,7 +1,7 @@
 # AeroMonitor — Parte 2 com Apache Flink
 
 O produtor Python continua publicando posições no Kafka. O job PyFlink substitui os dois
-processadores do Compose e publica alertas no mesmo formato JSON. O consumidor de visualização
+processadores do Compose e publica alertas no mesmo formato JSON. Os quatro tópicos da aplicação têm duas partições e fator de replicação 2. O consumidor de visualização
 e o Streamlit continuam lendo os mesmos tópicos por meio da projeção em SQLite.
 
 ```mermaid
@@ -27,9 +27,11 @@ flowchart LR
 - **Com estado** — `key_by` por região e ICAO24, histórico e cooldown da Parte 1, sequências de baixa altitude e correlação temporal dos episódios. Para concentração, agrupa por região e origem (real ou replay) e conta aeronaves distintas na janela.
 - **Allen** — correlação por região e aeronave com `aproximação.fim < baixa_altitude.início` (`before`). O fim da aproximação é o instante do alerta. As duas primeiras posições abaixo do limite formam o intervalo de baixa altitude. Solo, altitude desconhecida ou lacuna acima de 45 s interrompem essa sequência. O alerta inclui IDs da aproximação e das duas posições.
 - **Tempo do evento** — usa `observed_at` em segundos, convertido em milissegundos. Eventos de coleta ajudam a avançar a marca de progresso sem entrar nas regras. A tolerância é de pelo menos 30 s e, por padrão, 100 s. A janela fecha quando essa marca ultrapassa seu limite. Posições fora de ordem da mesma aeronave são ignoradas nos padrões sequenciais.
-- **Recuperação** — checkpoints a cada 10 s no volume `flink-checkpoints`. O Flink tenta recuperar falhas de tarefas. Ao recriar todo o cluster, informe `FLINK_RESTORE_PATH=file:///opt/flink/checkpoints/.../chk-N/_metadata` para restaurar um checkpoint disponível. Em uma submissão sem restauração, a leitura começa nos registros retidos mais antigos. O sink é *at least once* e o SQLite deduplica IDs.
+- **Recuperação** — checkpoints a cada 10 s no volume `flink-checkpoints-p2`. O Flink tenta recuperar falhas de tarefas. Ao redeployar o Flink com os mesmos tópicos Kafka, informe `FLINK_RESTORE_PATH=file:///opt/flink/checkpoints/.../chk-N/_metadata` para restaurar um checkpoint disponível. Em uma submissão sem restauração, a leitura começa nos registros retidos mais antigos. O sink é *at least once* e o SQLite deduplica IDs.
 
 ## Executar
+
+Se o ambiente ainda usa três partições, siga a [migração no README](../README.md#atualizar-um-ambiente-com-três-partições).
 
 ```powershell
 docker compose up --build -d --remove-orphans

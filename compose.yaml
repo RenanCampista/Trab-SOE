@@ -45,7 +45,7 @@ services:
       KAFKA_LISTENERS: INTERNAL://:19092,EXTERNAL://:9092,CONTROLLER://:9093
       KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:19092,EXTERNAL://localhost:9092
     volumes:
-      - kafka-data-1:/var/lib/kafka/data
+      - kafka-data-1-p2:/var/lib/kafka/data
     healthcheck:
       test: [CMD-SHELL, "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:19092 --list >/dev/null 2>&1"]
       interval: 10s
@@ -64,7 +64,7 @@ services:
       KAFKA_LISTENERS: INTERNAL://:19092,EXTERNAL://:9094
       KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-2:19092,EXTERNAL://localhost:9094
     volumes:
-      - kafka-data-2:/var/lib/kafka/data
+      - kafka-data-2-p2:/var/lib/kafka/data
     healthcheck:
       test: [CMD-SHELL, "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:19092 >/dev/null 2>&1"]
       interval: 10s
@@ -88,11 +88,11 @@ services:
             --bootstrap-server "$$BOOTSTRAP" \
             --create --if-not-exists \
             --topic "$$topic" \
-            --partitions 3 \
+            --partitions 2 \
             --replication-factor 2 \
             --config retention.ms=604800000
         done
-        echo "Tópicos prontos (3 partições, replication factor 2):"
+        echo "Tópicos prontos (2 partições, replication factor 2):"
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server "$$BOOTSTRAP" --describe
 
   producer:
@@ -120,7 +120,7 @@ services:
         restart-strategy.fixed-delay.attempts: 5
         restart-strategy.fixed-delay.delay: 5 s
     volumes:
-      - flink-checkpoints:/opt/flink/checkpoints
+      - flink-checkpoints-p2:/opt/flink/checkpoints
 
   flink-taskmanager:
     build:
@@ -134,7 +134,7 @@ services:
         jobmanager.rpc.address: flink-jobmanager
         taskmanager.numberOfTaskSlots: 2
     volumes:
-      - flink-checkpoints:/opt/flink/checkpoints
+      - flink-checkpoints-p2:/opt/flink/checkpoints
 
   flink-submit:
     build:
@@ -187,9 +187,9 @@ services:
       - control-data:/app/control
 
 volumes:
-  kafka-data-1:
-  kafka-data-2:
+  kafka-data-1-p2:
+  kafka-data-2-p2:
   alerts-data:
   dashboard-data:
   control-data:
-  flink-checkpoints:
+  flink-checkpoints-p2:
