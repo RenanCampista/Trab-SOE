@@ -104,15 +104,54 @@ services:
     volumes:
       - control-data:/app/control
 
-  # Duas instâncias no MESMO consumer group. Com 3 partições, Kafka distribui
-  # as partições entre elas e demonstra consumo paralelo do grupo.
-  processor:
-    <<: *app
-    command: [processor]
+  flink-jobmanager:
+    build:
+      context: .
+      dockerfile: Dockerfile.flink
+    command: jobmanager
+    ports:
+      - "127.0.0.1:8081:8081"
+    environment:
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: flink-jobmanager
+        execution.checkpointing.dir: file:///opt/flink/checkpoints
+        execution.checkpointing.externalized-checkpoint-retention: RETAIN_ON_CANCELLATION
+        restart-strategy.type: fixed-delay
+        restart-strategy.fixed-delay.attempts: 5
+        restart-strategy.fixed-delay.delay: 5 s
+    volumes:
+      - flink-checkpoints:/opt/flink/checkpoints
 
-  processor-2:
-    <<: *app
-    command: [processor]
+  flink-taskmanager:
+    build:
+      context: .
+      dockerfile: Dockerfile.flink
+    command: taskmanager
+    depends_on:
+      - flink-jobmanager
+    environment:
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: flink-jobmanager
+        taskmanager.numberOfTaskSlots: 2
+    volumes:
+      - flink-checkpoints:/opt/flink/checkpoints
+
+  flink-submit:
+    build:
+      context: .
+      dockerfile: Dockerfile.flink
+    entrypoint: [/opt/flink-python/bin/python, /opt/aeromonitor/submit.py]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092,kafka-2:19092
+      FLINK_RESTORE_PATH: ${FLINK_RESTORE_PATH:-}
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+      flink-taskmanager:
+        condition: service_started
 
   alerts:
     <<: *app
@@ -153,3 +192,4 @@ volumes:
   alerts-data:
   dashboard-data:
   control-data:
+  flink-checkpoints:

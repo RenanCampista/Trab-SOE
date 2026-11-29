@@ -17,6 +17,9 @@ LABELS = {
     "low_altitude": "Baixa altitude",
     "vertical_movement": "Movimento vertical",
     "possible_approach": "Possível aproximação",
+    "persistent_low_altitude": "Baixa altitude persistente",
+    "aircraft_concentration": "Concentração de aeronaves",
+    "low_altitude_after_approach": "Baixa altitude após possível aproximação",
 }
 
 
@@ -175,7 +178,8 @@ def main():
         alerts = [
             a
             for a in data["alerts"]
-            if (not selected or a["kind"] in selected)
+            if a["kind"] in LABELS
+            and (not selected or a["kind"] in selected)
             and (search in (a["callsign"] or "").lower() or search in a["icao24"].lower())
         ]
         cols = st.columns(4)
@@ -214,7 +218,7 @@ def main():
                 [
                     {
                         "Horário": local_time(a["observed_at"]),
-                        "Aeronave": a["callsign"] or a["icao24"],
+                        "Aeronave": a["callsign"] or a["icao24"] or "Região",
                         "Evento": LABELS.get(a["kind"], a["kind"]),
                         "Informação": a["message"],
                     }

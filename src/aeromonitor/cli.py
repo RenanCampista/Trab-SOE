@@ -30,11 +30,10 @@ def collect(api: OpenSky, cfg: Settings) -> list[Position]:
     now = int(time.time())
     region = cfg.monitored_region()
     rows = payload.get("states") or []
-    positions = [
-        p
-        for row in rows
-        if (p := normalize(row, region, now, cfg.max_position_age_seconds)) is not None
-    ]
+    # map transforma os vetores; filter descarta resultados inválidos.
+    # Ambos são preguiçosos: list consome o pipeline uma única vez.
+    normalized = map(lambda row: normalize(row, region, now, cfg.max_position_age_seconds), rows)
+    positions = list(filter(lambda position: position is not None, normalized))
     log.info(
         "%s: %d vetores recebidos; %d posições válidas", region.name, len(rows), len(positions)
     )
@@ -52,7 +51,7 @@ def run_producer(cfg: Settings, stop: threading.Event):
     default_region = cfg.region
     failures = 0
     try:
-        while not stop.is_set(): # Enquanto não houver sinal de parada, colete e publique posições
+        while not stop.is_set():  # Enquanto não houver sinal de parada, colete e publique posições
             if apply_selection(cfg, default_region):
                 seen.clear()
                 log.info("Região alterada para %s", cfg.monitored_region().name)
@@ -100,8 +99,7 @@ def run_producer(cfg: Settings, stop: threading.Event):
 
 
 def publish_status(
-    publisher: Publisher, cfg: Settings, success: bool,
-    valid_count: int, detail: str, delay: float
+    publisher: Publisher, cfg: Settings, success: bool, valid_count: int, detail: str, delay: float
 ):
     """Publica o resultado e o prazo da próxima tentativa."""
     now = int(time.time())
@@ -136,7 +134,7 @@ def run_visualization(cfg: Settings, stop: threading.Event):
                 raise KafkaException(message.error())
 
             # Valida o evento recebido do Kafka
-            event = models[message.topic()].model_validate_json(message.value()) 
+            event = models[message.topic()].model_validate_json(message.value())
             if isinstance(event, Position):
                 store.save_position(event)
             elif isinstance(event, CollectionStatus):
@@ -181,7 +179,7 @@ def run_consumer(cfg: Settings, stop: threading.Event, processor: bool):
                     topic = DERIVED if alert.kind == "possible_approach" else ALERTS
                     publisher.send(topic, f"{alert.region_id}:{alert.icao24}", alert)
                     log.info("%s: %s (%s)", alert.kind, alert.callsign, alert.region_name)
-                engine.prune(event.observed_at) # Descarta aeronaves não observadas recentemente do estado interno do motor de regras
+                engine.prune(event.observed_at)  # Descarta aeronaves sem observações recentes.
             elif store.save(event):
                 print(event.model_dump_json(), flush=True)
             client.commit(message=message, asynchronous=False)

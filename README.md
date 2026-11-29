@@ -1,8 +1,13 @@
 # AeroMonitor — OpenSky, Kafka e Python
 
+> **Parte 2** — o Docker Compose usa PyFlink para processar as posições. Consulte
+> [execução, regras e replay da Parte 2](docs/PARTE2_FLINK.md). As seções de arquitetura
+> da Parte 1 servem como referência histórica.
+
 Trabalho de Sistemas Orientados a Eventos. Monitora aeronaves em uma região configurável,
 com foco inicial na Grande Vitória. Python coleta posições da OpenSky, publica no Kafka,
-detecta três situações simples e uma derivada, e registra alertas em SQLite e no terminal.
+e o Flink detecta três situações simples e quatro eventos compostos. Os alertas
+são registrados no SQLite e exibidos no painel.
 
 ## Requisitos
 
@@ -17,15 +22,14 @@ Na raiz do projeto, em PowerShell:
 
 ```powershell
 Copy-Item .env.example .env
-docker compose up --build -d
+docker compose up --build -d --remove-orphans
 docker compose ps
-docker compose logs -f producer processor processor-2 alerts
+docker compose logs -f producer flink-submit flink-taskmanager alerts
 ```
 
 Em Linux/macOS, use `cp .env.example .env`. Não sobrescreva um `.env` já configurado.
 O Compose inicia Kafka em KRaft (sem ZooKeeper), com **2 brokers**, cria os quatro tópicos com
-**3 partições e replication factor 2** e inicia os serviços. O processador possui duas instâncias
-no mesmo consumer group, permitindo observar a distribuição das partições entre consumers.
+**3 partições e replication factor 2** e inicia o cluster Flink. O job usa dois slots para processar os eventos.
 Na primeira execução, o download e a inicialização podem levar alguns minutos.
 Os alertas aparecem em JSON nos logs de `alerts` e no banco `/app/data/alerts.db`,
 persistido no volume `alerts-data`.
@@ -62,7 +66,7 @@ A topologia didática desta versão foi ampliada para demonstrar conceitos da di
 - **3 partições por tópico**;
 - **replication factor 2**;
 - producer com `acks=all` e idempotência;
-- **2 instâncias do processador** no mesmo `group-id`;
+- **um job Flink** com paralelismo 2 nas regras e um leitor Kafka;
 - chave Kafka `region_id:icao24`, mantendo eventos da mesma aeronave na mesma partição.
 
 O broker `kafka` também exerce o papel de controller KRaft. Isso permite demonstrar replicação
@@ -77,10 +81,10 @@ Para inspecionar a distribuição das partições:
 docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --describe
 ```
 
-Para observar os dois processadores no mesmo grupo:
+Para conferir a submissão do job:
 
 ```powershell
-docker compose logs -f processor processor-2
+docker compose logs flink-submit
 ```
 
 > Ao migrar de uma versão antiga do projeto, os novos volumes `kafka-data-1` e `kafka-data-2`
@@ -134,7 +138,7 @@ use o aeroporto como centro. As coordenadas dos presets são aproximadas.
 Depois de mudar `.env`, recrie os serviços; `restart` sozinho não atualiza o ambiente:
 
 ```powershell
-docker compose up -d --force-recreate producer processor alerts visualization dashboard
+docker compose up -d --force-recreate producer alerts visualization dashboard
 ```
 
 Uma região é coletada por vez. A identificação de cada evento inclui região, centro e raio para
@@ -207,24 +211,23 @@ uv run aeromonitor probe
 `config` mostra região e bounding box sem credenciais. `probe` faz **uma consulta real** sem Kafka.
 Uma lista vazia pode indicar pouco movimento ou falta de cobertura.
 
-Para usar Python local e apenas Kafka no Docker:
+Para executar o produtor e o painel no host com Kafka e Flink no Docker:
 
 ```powershell
-docker compose up -d kafka kafka-2 kafka-init
+docker compose up -d --build flink-submit
 ```
 
-Em três terminais separados, na raiz do projeto:
+Em dois terminais separados, na raiz do projeto:
 
 ```powershell
 uv run aeromonitor producer
-uv run aeromonitor processor
 uv run aeromonitor alerts
 ```
 
 Use `KAFKA_BOOTSTRAP_SERVERS=localhost:9092` no `.env` para execução local.
 No Compose, o endereço interno é configurado automaticamente. Não execute os mesmos serviços
 simultaneamente no host e em containers. Para parar os serviços já ativos no Compose:
-`docker compose stop producer processor processor-2 alerts`.
+`docker compose stop producer alerts`.
 Localmente, o banco fica em `data/alerts.db`. Ctrl+C encerra os serviços.
 
 Para visualizar a execução local, abra mais dois terminais na raiz:

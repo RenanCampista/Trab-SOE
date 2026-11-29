@@ -1,6 +1,7 @@
 """Regras simples e inferência temporal; nenhum evento confirma pouso ou destino."""
 
 from collections import deque
+from itertools import pairwise
 
 from aeromonitor.config import Settings
 from aeromonitor.models import Alert, Position
@@ -31,26 +32,47 @@ class RuleEngine:
         history.append(p)
         candidates: list[tuple[str, str, list[Position]]] = []
 
-        # Regras simples de alerta, aplicadas a cada posição individualmente.
+        # Predicados sem efeitos colaterais: cada lambda representa uma regra.
+        rules = (
+            (
+                "proximity",
+                "Aeronave próxima ao centro monitorado",
+                lambda position: position.distance_km <= cfg.proximity_km,
+            ),
+            (
+                "low_altitude",
+                "Altitude barométrica abaixo do limite",
+                lambda position: (
+                    position.altitude_m is not None and position.altitude_m < cfg.low_altitude_m
+                ),
+            ),
+            (
+                "vertical_movement",
+                "Taxa vertical acima do limite",
+                lambda position: (
+                    position.vertical_rate_ms is not None
+                    and abs(position.vertical_rate_ms) >= cfg.vertical_rate_threshold_ms
+                ),
+            ),
+        )
         if not p.on_ground:
-            if p.distance_km <= cfg.proximity_km:
-                candidates.append(("proximity", "Aeronave próxima ao centro monitorado", [p]))
-            if p.altitude_m is not None and p.altitude_m < cfg.low_altitude_m:
-                candidates.append(("low_altitude", "Altitude barométrica abaixo do limite", [p]))
-            if (
-                p.vertical_rate_ms is not None
-                and abs(p.vertical_rate_ms) >= cfg.vertical_rate_threshold_ms
-            ):
-                candidates.append(("vertical_movement", "Taxa vertical acima do limite", [p]))
+            matching = filter(lambda rule: rule[2](p), rules)
+            candidates.extend(map(lambda rule: (rule[0], rule[1], [p]), matching))
 
         # Regra de aproximação: todas as posições recentes devem estar acima do solo e
         # com altitude e distância decrescentes, respeitando os limites mínimos.
         if len(history) == cfg.approach_samples and p.distance_km <= cfg.proximity_km:
-            valid = all(x.altitude_m is not None and not x.on_ground for x in history)
+            valid = all(map(lambda x: x.altitude_m is not None and not x.on_ground, history))
             if valid and all(
-                a.distance_km - b.distance_km >= cfg.approach_min_distance_drop_km
-                and a.altitude_m - b.altitude_m >= cfg.approach_min_altitude_drop_m
-                for a, b in zip(history, list(history)[1:], strict=False)
+                map(
+                    lambda pair: (
+                        pair[0].distance_km - pair[1].distance_km
+                        >= cfg.approach_min_distance_drop_km
+                        and pair[0].altitude_m - pair[1].altitude_m
+                        >= cfg.approach_min_altitude_drop_m
+                    ),
+                    pairwise(history),
+                )
             ):
                 candidates.append(
                     (
@@ -78,7 +100,7 @@ class RuleEngine:
                     callsign=p.callsign,
                     observed_at=p.observed_at,
                     message=message,
-                    source_event_ids=[x.event_id for x in sources],
+                    source_event_ids=list(map(lambda source: source.event_id, sources)),
                 )
             )
         return alerts
