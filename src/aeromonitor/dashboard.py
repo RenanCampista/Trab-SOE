@@ -1,8 +1,10 @@
 """Interface Streamlit local para acompanhar o tráfego aéreo e seus alertas."""
 
+import csv
 import sqlite3
 import time
 from datetime import UTC, datetime
+from io import StringIO
 from zoneinfo import ZoneInfo
 
 import pydeck as pdk
@@ -20,6 +22,17 @@ LABELS = {
     "persistent_low_altitude": "Baixa altitude persistente",
     "aircraft_concentration": "Concentração de aeronaves",
     "low_altitude_after_approach": "Baixa altitude após possível aproximação",
+}
+
+
+EVENT_COLORS = {
+    "proximity": "gray",
+    "low_altitude": "gray",
+    "vertical_movement": "gray",
+    "possible_approach": "blue",
+    "persistent_low_altitude": "blue",
+    "aircraft_concentration": "blue",
+    "low_altitude_after_approach": "violet",
 }
 
 
@@ -214,16 +227,36 @@ def main():
             )
         st.subheader("Eventos detectados")
         if alerts:
+            rows = [
+                {
+                    "Horário": local_time(a["observed_at"]),
+                    "Aeronave": a["callsign"] or a["icao24"] or "Região",
+                    "Evento": LABELS[a["kind"]],
+                    "Informação": a["message"],
+                }
+                for a in alerts
+            ]
+            # O CSV usa os rótulos em texto. A tabela usa listas para desenhar as etiquetas.
+            csv_output = StringIO(newline="")
+            writer = csv.DictWriter(csv_output, fieldnames=list(rows[0]))
+            writer.writeheader()
+            writer.writerows(rows)
+            st.download_button(
+                "Baixar alertas em CSV",
+                csv_output.getvalue().encode("utf-8-sig"),
+                file_name="alertas-aeromonitor.csv",
+                mime="text/csv",
+                on_click="ignore",
+            )
             st.dataframe(
-                [
-                    {
-                        "Horário": local_time(a["observed_at"]),
-                        "Aeronave": a["callsign"] or a["icao24"] or "Região",
-                        "Evento": LABELS.get(a["kind"], a["kind"]),
-                        "Informação": a["message"],
-                    }
-                    for a in alerts
-                ],
+                [{**row, "Evento": [row["Evento"]]} for row in rows],
+                column_config={
+                    "Evento": st.column_config.MultiselectColumn(
+                        options=list(LABELS.values()),
+                        color=[EVENT_COLORS[kind] for kind in LABELS],
+                        width=330,
+                    )
+                },
                 hide_index=True,
                 width="stretch",
             )
