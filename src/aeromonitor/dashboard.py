@@ -113,8 +113,10 @@ def render_map(positions: list[dict], alerts: list[dict], region, now: int):
         ),
         height=440,
     )
-    st.caption(
-        "Azul: posição recente · Laranja: possível aproximação recente · Cinza: centro e raio"
+    st.markdown(
+        ":blue-badge[Posição recente] "
+        ":orange-badge[Possível aproximação recente] "
+        ":gray-badge[Centro e raio monitorado]"
     )
 
 
@@ -248,6 +250,11 @@ def main():
                 mime="text/csv",
                 on_click="ignore",
             )
+            st.markdown(
+                ":gray-badge[Evento simples] "
+                ":blue-badge[Evento composto] "
+                ":violet-badge[Evento composto com regra de Allen]"
+            )
             st.dataframe(
                 [{**row, "Evento": [row["Evento"]]} for row in rows],
                 column_config={
@@ -263,8 +270,7 @@ def main():
         else:
             st.info("Nenhum alerta no período e nos filtros selecionados.")
         st.caption(
-            f"Painel atualizado às {local_time(now)} · Até 1.000 alertas por período · "
-            "Altitude barométrica não representa altura sobre o terreno."
+            f"Painel atualizado às {local_time(now)}."
         )
 
     live()
