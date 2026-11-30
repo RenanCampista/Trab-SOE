@@ -38,6 +38,7 @@ class Region:
 AIRPORTS = {
     "vitoria": ("Vitória / SBVT", -20.258, -40.286),
     "guarulhos": ("Guarulhos / SBGR", -23.4356, -46.4731),
+    "congonhas": ("Congonhas / SBSP", -23.626111, -46.656389),
     "galeao": ("Rio de Janeiro / SBGL", -22.81, -43.2506),
 }
 
@@ -45,7 +46,7 @@ AIRPORTS = {
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
-    region: Literal["vitoria", "guarulhos", "galeao", "custom"] = "vitoria"
+    region: Literal["vitoria", "guarulhos", "congonhas", "galeao", "custom"] = "vitoria"
     custom_name: str = "Minha cidade"
     custom_latitude: float = Field(default=-20.258, ge=-80, le=80)
     custom_longitude: float = Field(default=-40.286, ge=-180, le=180)

@@ -106,6 +106,7 @@ Na barra lateral do painel, escolha **Cidade / aeroporto** e clique em **Monitor
 
 - Vitória / SBVT
 - Guarulhos / SBGR
+- Congonhas / SBSP
 - Rio de Janeiro / SBGL (Galeão)
 
 O mapa e as tabelas passam a mostrar a cidade selecionada. O produtor aplica a escolha no
@@ -129,6 +130,7 @@ RADIUS_KM=50
 | --- | --- |
 | `vitoria` | Aeroporto de Vitória — SBVT |
 | `guarulhos` | Aeroporto de Guarulhos — SBGR |
+| `congonhas` | Aeroporto de Congonhas — SBSP |
 | `galeao` | Aeroporto do Galeão — SBGL |
 | `custom` | Coordenadas fornecidas por você |
 
