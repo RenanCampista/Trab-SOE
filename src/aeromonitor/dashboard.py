@@ -269,9 +269,7 @@ def main():
             )
         else:
             st.info("Nenhum alerta no período e nos filtros selecionados.")
-        st.caption(
-            f"Painel atualizado às {local_time(now)}."
-        )
+        st.caption(f"Painel atualizado às {local_time(now)}.")
 
     live()
 
