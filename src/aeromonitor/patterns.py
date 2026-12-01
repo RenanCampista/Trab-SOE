@@ -1,4 +1,4 @@
-"""Detectores incrementais da segunda etapa, independentes do runtime Flink."""
+"""Detectores de padrões de voo, como baixa altitude persistente e concentração de aeronaves."""
 
 from dataclasses import dataclass
 
@@ -62,14 +62,19 @@ class FlightPatterns:
     def process(self, p: Position, cfg: Settings, approach: Alert | None = None) -> list[Alert]:
         """Emite baixa altitude persistente e verifica se uma aproximação a precedeu."""
         if self.last_at is not None:
+            # Se a posição recebida for mais antiga que a última, ignora.
             if p.observed_at <= self.last_at:
                 return []
+            # Se houver um gap grande entre a última posição e a atual, reinicia o estado.
             if p.observed_at - self.last_at > MAX_GAP_SECONDS:
                 self.reset()
         self.last_at = p.observed_at
         alerts = []
+        # Detecta baixa altitude persistente, com ou sem aproximação anterior.
         low = not p.on_ground and p.altitude_m is not None and p.altitude_m < cfg.low_altitude_m
         if low:
+            # A primeira posição baixa observada é a evidência do episódio
+            # e a aproximação pendente é a evidência da possível aproximação.
             if self.low_first is None:
                 self.low_first = p
                 pending = self.pending_approach

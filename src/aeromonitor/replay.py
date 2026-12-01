@@ -1,4 +1,4 @@
-"""Replay sintético e identificado para demonstrar a Parte 2 pelo Kafka."""
+"""Replay de posições sintéticas para demonstração de monitoramento de tráfego aéreo."""
 
 import time
 from collections.abc import Iterator
