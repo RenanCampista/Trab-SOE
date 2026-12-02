@@ -56,13 +56,16 @@ class RuleEngine:
             ),
         )
         if not p.on_ground:
+            # Avalia regras simples e adiciona candidatos para cada regra satisfeita.
             matching = filter(lambda rule: rule[2](p), rules)
+            # Adiciona cada regra satisfeita como candidato, com a posição atual como fonte.
             candidates.extend(map(lambda rule: (rule[0], rule[1], [p]), matching))
 
         # Regra de aproximação: todas as posições recentes devem estar acima do solo e
         # com altitude e distância decrescentes, respeitando os limites mínimos.
         if len(history) == cfg.approach_samples and p.distance_km <= cfg.proximity_km:
             valid = all(map(lambda x: x.altitude_m is not None and not x.on_ground, history))
+            # Exige que todos os pares satisfaçam as reduções mínimas
             if valid and all(
                 map(
                     lambda pair: (
@@ -71,6 +74,7 @@ class RuleEngine:
                         and pair[0].altitude_m - pair[1].altitude_m
                         >= cfg.approach_min_altitude_drop_m
                     ),
+                    # Itera os pares consecutivos de posic p/ verificar a redução de altitude e dist
                     pairwise(history),
                 )
             ):

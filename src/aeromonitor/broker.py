@@ -5,6 +5,7 @@ from pydantic import BaseModel
 
 from aeromonitor.config import Settings
 
+# Define os nomes dos tópicos Kafka utilizados.
 POSITIONS = "aircraft.positions"
 ALERTS = "aircraft.alerts"
 DERIVED = "aircraft.derived"

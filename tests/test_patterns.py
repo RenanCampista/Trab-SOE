@@ -8,13 +8,38 @@ from aeromonitor.patterns import (
     concentration,
     event,
 )
-from aeromonitor.replay import scenario
 from aeromonitor.rules import RuleEngine
 
 
-def test_replay_produces_four_compound_events(settings):
-    """Verifica a aproximação original e os três padrões com os mesmos dados do replay."""
-    points = list(scenario(settings, 10_000))
+def test_trajectory_and_regional_traffic_produce_four_compound_events(settings, position):
+    """Verifica a aproximação original e os três padrões em uma janela regional."""
+    start = 9_600
+    near = settings.proximity_km
+    low = settings.low_altitude_m
+    trajectory = [
+        (0, near + 3, low + 300),
+        (10, near + 2, low + 220),
+        (20, near - 1, low + 150),
+        (30, near - 2, low - 30),
+        (40, near - 3, low - 240),
+        (65, near - 4, low - 240),
+        (80, near - 5, low - 240),
+        (90, near - 6, low - 240),
+    ]
+    points = [
+        position(start + elapsed, distance, altitude) for elapsed, distance, altitude in trajectory
+    ]
+    for elapsed, aircraft in [(22, "def456"), (24, "abc789")]:
+        points.append(
+            position(
+                ts=start + elapsed,
+                distance=near - 1,
+                altitude=low + 500,
+                icao24=aircraft,
+                event_id=f"vitoria:{aircraft}:{start + elapsed}",
+            )
+        )
+    points.sort(key=lambda p: p.observed_at)
     original = RuleEngine(settings)
     patterns = FlightPatterns()
     alerts = []
@@ -22,16 +47,15 @@ def test_replay_produces_four_compound_events(settings):
     for p in points:
         current = original.process(p)
         alerts.extend(current)
-        if p.icao24 == "demo01":
+        if p.icao24 == "abc123":
             approach = next((a for a in current if a.kind == "possible_approach"), None)
             alerts.extend(patterns.process(p, settings, approach))
         if p.distance_km <= settings.proximity_km:
             nearby.append(p)
-    start = points[0].observed_at
     regional = concentration(nearby, start, start + 120)
     assert regional.kind == CONCENTRATION
     assert len(regional.source_event_ids) == 3
-    assert regional.message.startswith("[REPLAY]")
+    assert regional.event_id == f"vitoria:{start}:{CONCENTRATION}:live"
     kinds = {a.kind for a in alerts}
     assert {"possible_approach", PERSISTENT, LOW_AFTER_APPROACH} <= kinds
     assert [a.kind for a in alerts].count(PERSISTENT) == 1

@@ -66,15 +66,21 @@ class AircraftCEP(KeyedProcessFunction):
     def process_element(self, position, ctx):
         """Avalia a posição, persiste o estado da chave e emite os alertas."""
         key = (position.region_id, position.icao24)
+        # Recupera o histórico e os padrões da chave, ou inicializa se não houver.
         history, emitted, patterns = self.state.value() or ([], {}, FlightPatterns())
         if history and position.observed_at <= history[-1].observed_at:
             return
 
+        # Avalia a posição com as regras e padrões, atualiza o estado e emite os alertas.
         engine = RuleEngine(self.cfg)
         engine.history[key] = deque(history, maxlen=self.cfg.approach_samples)
         engine.emitted = emitted
+        # Avalia a posição com as regras e padrões, atualiza o estado e emite os alertas.
         alerts = engine.process(position)
+
+        # Se houver um alerta de aproximação, passa para o processador de padrões
         approach = next((a for a in alerts if a.kind == "possible_approach"), None)
+        # Avalia baixa altitude persistente e a relação de Allen
         alerts.extend(patterns.process(position, self.cfg, approach))
         self.state.update((list(engine.history[key]), engine.emitted, patterns))
         yield from alerts
@@ -137,6 +143,8 @@ def main():
     strategy = WatermarkStrategy.for_bounded_out_of_orderness(
         Duration.of_seconds(max(30, cfg.max_position_age_seconds + 10))
     ).with_timestamp_assigner(ObservationTime())
+
+    # Atribui timestamps, filtra posições e agrupa por aeronave ou região.
     positions = (
         env.from_source(source, WatermarkStrategy.no_watermarks(), "Kafka AeroMonitor")
         .set_parallelism(1)
@@ -146,11 +154,15 @@ def main():
         .set_parallelism(1)
         .filter(lambda record: isinstance(record, Position))
     )
+
+    # Agrupa por aeronave e avalia padrões de voo, emitindo alertas.
     per_aircraft = (
         positions.key_by(lambda p: (p.region_id, p.icao24))
         .process(AircraftCEP(cfg))
         .set_parallelism(2)
     )
+
+    # Agrupa por região e avalia concentração de aeronaves próximas.
     nearby = positions.filter(lambda p: not p.on_ground and p.distance_km <= cfg.proximity_km)
     regional = (
         nearby.key_by(lambda p: (p.region_id, p.event_id.startswith("replay:")))
@@ -158,6 +170,8 @@ def main():
         .process(RegionWindow())
         .set_parallelism(2)
     )
+
+    # Publica alertas simples e derivados em tópicos separados, preservando a ordem do Kafka.
     per_aircraft.filter(lambda a: a.kind in SIMPLE).map(
         lambda a: a.model_dump_json(), output_type=Types.STRING()
     ).sink_to(kafka_sink(cfg, ALERTS))
