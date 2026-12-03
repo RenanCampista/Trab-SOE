@@ -165,7 +165,7 @@ def main():
     # Agrupa por região e avalia concentração de aeronaves próximas.
     nearby = positions.filter(lambda p: not p.on_ground and p.distance_km <= cfg.proximity_km)
     regional = (
-        nearby.key_by(lambda p: (p.region_id, p.event_id.startswith("replay:")))
+        nearby.key_by(lambda p: p.region_id)
         .window(TumblingEventTimeWindows.of(Time.seconds(WINDOW_SECONDS)))
         .process(RegionWindow())
         .set_parallelism(2)

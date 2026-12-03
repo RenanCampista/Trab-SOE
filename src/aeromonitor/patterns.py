@@ -135,19 +135,21 @@ def concentration(positions, window_start: int, window_end: int) -> Alert | None
             aircraft[p.icao24] = p
     if len(aircraft) < MIN_AIRCRAFT:
         return None
+
+    # Ordena as aeronaves por observação e preserva a evidência do alerta.
     evidence = sorted(aircraft.values(), key=lambda p: p.icao24)
+    # Usa a primeira aeronave como evidência do alerta, para preservar o ID da região.
     first = evidence[0]
-    replay = all(p.event_id.startswith("replay:") for p in evidence)
-    prefix = "[REPLAY] " if replay else ""
-    source = "replay" if replay else "live"
+
+    # Emite o alerta de concentração, com contagem de aeronaves distintas.
     return Alert(
-        event_id=f"{first.region_id}:{window_start}:{CONCENTRATION}:{source}",
+        event_id=f"{first.region_id}:{window_start}:{CONCENTRATION}:live",
         kind=CONCENTRATION,
         region_id=first.region_id,
         region_name=first.region_name,
         icao24="",
         callsign=None,
         observed_at=window_end - 1,
-        message=f"{prefix}{len(evidence)} aeronaves distintas perto do aeroporto em 120 s",
+        message=f"{len(evidence)} aeronaves distintas perto do aeroporto em 120 s",
         source_event_ids=[p.event_id for p in evidence],
     )
