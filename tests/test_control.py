@@ -28,13 +28,13 @@ def test_dashboard_selection_changes_region(settings, tmp_path, monkeypatch):
     monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "dashboard.db"))
     script = Path("src/aeromonitor/dashboard.py").resolve()
     app = AppTest.from_file(script).run(timeout=20)
-    app.selectbox[0].set_value("guarulhos")
+    app.selectbox[0].set_value("congonhas")
     app.button[0].click().run()
     assert not app.exception
-    assert app.metric[0].value == "Guarulhos"
-    assert selected_region(settings.control_database_path, "vitoria") == "guarulhos"
+    assert app.metric[0].value == "Congonhas"
+    assert selected_region(settings.control_database_path, "vitoria") == "congonhas"
     other = AppTest.from_file(script).run(timeout=20)
-    assert other.selectbox[0].value == "guarulhos"
+    assert other.selectbox[0].value == "congonhas"
     assert other.metric[1].value == "0"
 
 

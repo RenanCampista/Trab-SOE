@@ -5,6 +5,7 @@ from pydantic import BaseModel
 
 from aeromonitor.config import Settings
 
+# Define os nomes dos tópicos Kafka utilizados.
 POSITIONS = "aircraft.positions"
 ALERTS = "aircraft.alerts"
 DERIVED = "aircraft.derived"
@@ -37,7 +38,7 @@ class Publisher:
                 errors.append(error)
 
         self.producer.produce(topic, key=key, value=event.model_dump_json(), on_delivery=delivered)
-        if self.producer.flush(35): # Levanta RuntimeError se houver mensagens pendentes após 35 s
+        if self.producer.flush(35):  # Levanta RuntimeError se houver mensagens pendentes após 35 s
             raise RuntimeError("Publicação Kafka não confirmada no prazo")
         if errors:
             raise KafkaException(errors[0])

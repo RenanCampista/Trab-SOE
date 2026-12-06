@@ -1,8 +1,10 @@
 """Interface Streamlit local para acompanhar o tráfego aéreo e seus alertas."""
 
+import csv
 import sqlite3
 import time
 from datetime import UTC, datetime
+from io import StringIO
 from zoneinfo import ZoneInfo
 
 import pydeck as pdk
@@ -17,6 +19,20 @@ LABELS = {
     "low_altitude": "Baixa altitude",
     "vertical_movement": "Movimento vertical",
     "possible_approach": "Possível aproximação",
+    "persistent_low_altitude": "Baixa altitude persistente",
+    "aircraft_concentration": "Concentração de aeronaves",
+    "low_altitude_after_approach": "Baixa altitude após possível aproximação",
+}
+
+
+EVENT_COLORS = {
+    "proximity": "gray",
+    "low_altitude": "gray",
+    "vertical_movement": "gray",
+    "possible_approach": "blue",
+    "persistent_low_altitude": "blue",
+    "aircraft_concentration": "blue",
+    "low_altitude_after_approach": "violet",
 }
 
 
@@ -97,8 +113,10 @@ def render_map(positions: list[dict], alerts: list[dict], region, now: int):
         ),
         height=440,
     )
-    st.caption(
-        "Azul: posição recente · Laranja: possível aproximação recente · Cinza: centro e raio"
+    st.markdown(
+        ":blue-badge[Posição recente] "
+        ":orange-badge[Possível aproximação recente] "
+        ":gray-badge[Centro e raio monitorado]"
     )
 
 
@@ -175,7 +193,8 @@ def main():
         alerts = [
             a
             for a in data["alerts"]
-            if (not selected or a["kind"] in selected)
+            if a["kind"] in LABELS
+            and (not selected or a["kind"] in selected)
             and (search in (a["callsign"] or "").lower() or search in a["icao24"].lower())
         ]
         cols = st.columns(4)
@@ -210,25 +229,47 @@ def main():
             )
         st.subheader("Eventos detectados")
         if alerts:
+            rows = [
+                {
+                    "Horário": local_time(a["observed_at"]),
+                    "Aeronave": a["callsign"] or a["icao24"] or "Região",
+                    "Evento": LABELS[a["kind"]],
+                    "Informação": a["message"],
+                }
+                for a in alerts
+            ]
+            # O CSV usa os rótulos em texto. A tabela usa listas para desenhar as etiquetas.
+            csv_output = StringIO(newline="")
+            writer = csv.DictWriter(csv_output, fieldnames=list(rows[0]))
+            writer.writeheader()
+            writer.writerows(rows)
+            st.download_button(
+                "Baixar alertas em CSV",
+                csv_output.getvalue().encode("utf-8-sig"),
+                file_name="alertas-aeromonitor.csv",
+                mime="text/csv",
+                on_click="ignore",
+            )
+            st.markdown(
+                ":gray-badge[Evento simples] "
+                ":blue-badge[Evento composto] "
+                ":violet-badge[Evento composto com regra de Allen]"
+            )
             st.dataframe(
-                [
-                    {
-                        "Horário": local_time(a["observed_at"]),
-                        "Aeronave": a["callsign"] or a["icao24"],
-                        "Evento": LABELS.get(a["kind"], a["kind"]),
-                        "Informação": a["message"],
-                    }
-                    for a in alerts
-                ],
+                [{**row, "Evento": [row["Evento"]]} for row in rows],
+                column_config={
+                    "Evento": st.column_config.MultiselectColumn(
+                        options=list(LABELS.values()),
+                        color=[EVENT_COLORS[kind] for kind in LABELS],
+                        width=330,
+                    )
+                },
                 hide_index=True,
                 width="stretch",
             )
         else:
             st.info("Nenhum alerta no período e nos filtros selecionados.")
-        st.caption(
-            f"Painel atualizado às {local_time(now)} · Até 1.000 alertas por período · "
-            "Altitude barométrica não representa altura sobre o terreno."
-        )
+        st.caption(f"Painel atualizado às {local_time(now)}.")
 
     live()
 
